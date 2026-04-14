@@ -1,0 +1,2 @@
+ALTER TABLE "TaskTracking"
+ADD COLUMN IF NOT EXISTS "toneKey" TEXT NOT NULL DEFAULT 'energetic';
