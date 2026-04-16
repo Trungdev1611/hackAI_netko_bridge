@@ -1,5 +1,7 @@
 const base = () => {
   const envApi = import.meta.env.VITE_API_URL?.replace(/\/$/, '');
+  console.log(`getJson:::`, envApi);
+
   if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
     return 'http://localhost:3000';
   }
@@ -106,6 +108,17 @@ async function parseErrorBody(r: Response): Promise<{
       const m = j.message as Record<string, unknown>;
       if (typeof m.message === 'string') msg = m.message;
       else msg = JSON.stringify(j.message);
+    }
+    else if (typeof j.error === 'string' && j.error.trim()) {
+      msg = j.error;
+    }
+    if (
+      Array.isArray(j.parseErrors) &&
+      j.parseErrors.length > 0 &&
+      j.parseErrors.every((x) => typeof x === 'string')
+    ) {
+      const details = (j.parseErrors as string[]).join(' | ');
+      msg = msg ? `${msg}: ${details}` : details;
     }
   } catch {
     msg = text;

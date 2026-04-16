@@ -1,5 +1,5 @@
 {
-  "exclude": ["node_modules", "dist", "web"],
+  "exclude": ["node_modules", "dist", "web", "hackai_clean_src"],
   "compilerOptions": {
     "module": "commonjs",
     "declaration": true,

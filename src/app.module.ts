@@ -9,6 +9,7 @@ import { TaskTrackingModule } from './task-tracking/task-tracking.module';
 import { UserMapModule } from './user-map/user-map.module';
 import { BridgeProjectModule } from './bridge-project/bridge-project.module';
 import { DeployReportModule } from './deploy-report/deploy-report.module';
+import { OpsModule } from './ops/ops.module';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { DeployReportModule } from './deploy-report/deploy-report.module';
     TaskTrackingModule,
     BridgeProjectModule,
     DeployReportModule,
+    OpsModule,
   ],
 })
 export class AppModule {}

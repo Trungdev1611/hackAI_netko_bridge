@@ -855,6 +855,15 @@ tr:nth-child(even) td {
   font-size: 0.82rem;
 }
 
+/* Keep Antd switch compact (avoid inheriting generic button styles). */
+.project-preset-field .ant-switch {
+  width: auto;
+  min-width: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+}
+
 /* Bước Excel: dùng link từ dự án */
 .excel-step-from-project {
   margin-top: 0.15rem;

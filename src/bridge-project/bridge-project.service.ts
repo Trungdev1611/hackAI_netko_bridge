@@ -18,6 +18,8 @@ export type BridgeProjectDto = {
   githubRepo: string | null;
   gitlabProjectPath: string | null;
   reportRootMessageId: string | null;
+  lastSuccessfulDeploySha: string | null;
+  dailyReportEnabled: boolean;
 };
 
 @Injectable()
@@ -56,7 +58,7 @@ export class BridgeProjectService {
     const v = raw?.trim();
     if (!v) return null;
     if (/^\d+$/.test(v)) return v;
-    if (/^[^/\s]+\/[^\s]+$/.test(v)) return v;
+    if (/^[^/\s]+\/[^/\s]+$/.test(v)) return v;
     let u: URL;
     try {
       u = new URL(v);
@@ -83,6 +85,8 @@ export class BridgeProjectService {
     githubRepo: string | null;
     gitlabProjectPath: string | null;
     reportRootMessageId: string | null;
+    lastSuccessfulDeploySha: string | null;
+    dailyReportEnabled: boolean;
   }): BridgeProjectDto {
     return {
       id: row.id,
@@ -94,6 +98,8 @@ export class BridgeProjectService {
       githubRepo: row.githubRepo,
       gitlabProjectPath: row.gitlabProjectPath,
       reportRootMessageId: row.reportRootMessageId,
+      lastSuccessfulDeploySha: row.lastSuccessfulDeploySha,
+      dailyReportEnabled: row.dailyReportEnabled,
     };
   }
 
@@ -179,6 +185,7 @@ export class BridgeProjectService {
     tenantId?: string;
     githubRepo?: string;
     gitlabProjectPath?: string;
+    dailyReportEnabled?: boolean;
   }): Promise<BridgeProjectDto> {
     const name = body.name?.trim() ?? '';
     const teamId = body.teamId?.trim() ?? '';
@@ -207,6 +214,7 @@ export class BridgeProjectService {
           sharingUrl: body.sharingUrl?.trim() ?? '',
           githubRepo,
           gitlabProjectPath,
+          dailyReportEnabled: Boolean(body.dailyReportEnabled),
         },
       });
     } catch (e: unknown) {
@@ -241,6 +249,7 @@ export class BridgeProjectService {
       githubRepo?: string;
       gitlabProjectPath?: string;
       reportRootMessageId?: string;
+      dailyReportEnabled?: boolean;
     },
   ): Promise<BridgeProjectDto> {
     const existing = await this.prisma.bridgeProject.findUnique({
@@ -275,6 +284,7 @@ export class BridgeProjectService {
     const reportRootMessageId = body.reportRootMessageId !== undefined
       ? body.reportRootMessageId.trim() || null
       : undefined;
+    const dailyReportEnabled = body.dailyReportEnabled;
 
     try {
       const row = await this.prisma.bridgeProject.update({
@@ -292,6 +302,7 @@ export class BridgeProjectService {
           ...(reportRootMessageId !== undefined
             ? { reportRootMessageId }
             : {}),
+          ...(dailyReportEnabled !== undefined ? { dailyReportEnabled } : {}),
         },
       });
       return this.toDto(row);

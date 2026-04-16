@@ -7,7 +7,7 @@ import {
 } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ReloadOutlined } from '@ant-design/icons';
-import { Alert, Button, Input, Modal, Select, Skeleton, Space, Steps } from 'antd';
+import { Alert, Button, Input, Modal, Select, Skeleton, Space, Steps, Switch, message } from 'antd';
 import './App.css';
 import { deleteJson, getJson, patchJson, postJson } from './api';
 
@@ -114,6 +114,7 @@ type ProjectPreset = {
   githubRepo: string | null;
   gitlabProjectPath: string | null;
   reportRootMessageId: string | null;
+  dailyReportEnabled: boolean;
 };
 
 const LAST_PROJECT_LS_KEY = 'hackai.last-project-id.v1';
@@ -178,9 +179,11 @@ export default function App() {
   const [projectSharingUrlInput, setProjectSharingUrlInput] = useState('');
   const [projectGithubRepoInput, setProjectGithubRepoInput] = useState('');
   const [projectGitlabPathInput, setProjectGitlabPathInput] = useState('');
+  const [projectDailyReportEnabledInput, setProjectDailyReportEnabledInput] = useState(false);
   const [reportInitModalOpen, setReportInitModalOpen] = useState(false);
   const [reportInitProjectIdInput, setReportInitProjectIdInput] = useState('');
   const [reportInitLoading, setReportInitLoading] = useState(false);
+  const [runDailySummaryLoading, setRunDailySummaryLoading] = useState(false);
   const [pendingChannelId, setPendingChannelId] = useState<string | null>(null);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [welcomePhase, setWelcomePhase] = useState<'enter' | 'loading' | 'success'>(
@@ -388,6 +391,7 @@ export default function App() {
     setProjectSharingUrlInput(sharingUrl);
     setProjectGithubRepoInput('');
     setProjectGitlabPathInput('');
+    setProjectDailyReportEnabledInput(false);
     setProjectModalOpen(true);
   };
 
@@ -401,6 +405,7 @@ export default function App() {
     setProjectSharingUrlInput(p.sharingUrl);
     setProjectGithubRepoInput(p.githubRepo ?? '');
     setProjectGitlabPathInput(p.gitlabProjectPath ?? '');
+    setProjectDailyReportEnabledInput(Boolean(p.dailyReportEnabled));
     setProjectModalOpen(true);
   };
 
@@ -442,6 +447,33 @@ export default function App() {
     }
   };
 
+  const runDailySummaryNow = async () => {
+    const pid = selectedProjectId.trim();
+    if (!pid) {
+      setError('Chọn dự án trước khi tổng hợp báo cáo ngày.');
+      return;
+    }
+    setRunDailySummaryLoading(true);
+    setError(null);
+    try {
+      const res = await postJson<{
+        ok: boolean;
+        skipped?: boolean;
+        reason?: string;
+        reportDate?: string;
+      }>(`/deploy-report/projects/${pid}/daily-summary/run-now`, {});
+      if (res.skipped) {
+        setScanHint(`Báo cáo ngày đã gửi hoặc bị bỏ qua: ${res.reason ?? 'unknown'}.`);
+      } else {
+        setScanHint(`Đã gửi báo cáo ngày thành công${res.reportDate ? ` (${res.reportDate})` : ''}.`);
+      }
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setRunDailySummaryLoading(false);
+    }
+  };
+
   useEffect(() => {
     setExcelLinkManualEntry(false);
   }, [selectedProjectId]);
@@ -478,18 +510,18 @@ export default function App() {
       if (excel) {
         setStatus({
           graphConfigured: graphOk,
-          hint: excel.hint,
+          hint: '',
         });
       } else if (teamsStatus) {
         setStatus({
           graphConfigured: graphOk,
-          hint: teamsStatus.hint,
+          hint: '',
         });
       } else {
         setStatus({
           graphConfigured: false,
-          hint:
-            'Không kết nối được API (backend đã chạy? CORS / VITE_API_URL).',
+          hint: ''
+            // 'Không kết nối được API (backend đã chạy? CORS / VITE_API_URL).',
         });
       }
       if (teamsStatus) setTeamsSend(teamsStatus);
@@ -663,20 +695,54 @@ export default function App() {
   );
 
   const saveProject = async () => {
+    const isValidGithubRepoInput = (v: string): boolean => {
+      if (!v) return true;
+      if (/^[^/\s]+\/[^/\s]+$/.test(v)) return true;
+      try {
+        const u = new URL(v);
+        if (!u.hostname.toLowerCase().includes('github.com')) return false;
+        const parts = u.pathname.split('/').filter(Boolean);
+        return parts.length >= 2;
+      } catch {
+        return false;
+      }
+    };
+    const isValidGitlabProjectInput = (v: string): boolean => {
+      if (!v) return true;
+      if (/^\d+$/.test(v)) return true;
+      if (/^[^/\s]+\/[^/\s]+$/.test(v)) return true;
+      try {
+        const u = new URL(v);
+        if (!u.hostname.toLowerCase().includes('gitlab')) return false;
+        const parts = u.pathname.split('/').filter(Boolean);
+        return parts.length >= 2;
+      } catch {
+        return false;
+      }
+    };
+
     const name = projectNameInput.trim();
     if (!name) {
       setError('Tên dự án không được để trống.');
-      throw new Error('validation');
+      return;
     }
     const teamId = projectTeamIdInput.trim();
     const channelId = projectChannelIdInput.trim();
     if (!teamId || !channelId) {
       setError('Team và channel là bắt buộc khi lưu dự án.');
-      throw new Error('validation');
+      return;
     }
     const sharingUrlTrim = projectSharingUrlInput.trim();
     const githubRepoTrim = projectGithubRepoInput.trim();
     const gitlabPathTrim = projectGitlabPathInput.trim();
+    if (!isValidGithubRepoInput(githubRepoTrim)) {
+      setError('GitHub repo không hợp lệ. Nhập owner/repo hoặc link github.com/org/repo.');
+      return;
+    }
+    if (!isValidGitlabProjectInput(gitlabPathTrim)) {
+      setError('GitLab project không hợp lệ. Nhập group/project, project ID hoặc link gitlab.com/group/project.');
+      return;
+    }
     setProjectSaveLoading(true);
     setError(null);
     try {
@@ -691,6 +757,7 @@ export default function App() {
             sharingUrl: sharingUrlTrim,
             githubRepo: githubRepoTrim,
             gitlabProjectPath: gitlabPathTrim,
+            dailyReportEnabled: projectDailyReportEnabledInput,
           },
         );
       } else {
@@ -701,6 +768,7 @@ export default function App() {
           sharingUrl: sharingUrlTrim,
           githubRepo: githubRepoTrim,
           gitlabProjectPath: gitlabPathTrim,
+          dailyReportEnabled: projectDailyReportEnabledInput,
         });
       }
       await queryClient.invalidateQueries({ queryKey: ['bridge-projects'] });
@@ -764,11 +832,30 @@ export default function App() {
     if (!channelReady) return;
     if (!resolved || !sheet) return;
     setError(null);
+    setGrid(null);
     setLoading(true);
     try {
       const data = await getJson<UsedRange>(
         `/excel/used-range${q({ worksheet: sheet })}`,
       );
+      const validation = await postJson<ScanAssigneesRes>(
+        '/task-tracking/scan-assignees',
+        {
+          driveId: resolved.driveId,
+          itemId: resolved.itemId,
+          worksheetName: sheet,
+        },
+      );
+      if (validation.parseErrors?.length) {
+        const msg = `Sheet "${sheet}" thiếu cột bắt buộc: ${validation.parseErrors.join(
+          ' ',
+        )}`;
+        setError(msg);
+        message.error(msg);
+        setActiveStep(2);
+        setSheetWizardOpen(false);
+        return;
+      }
       setGrid(data);
       setSendResult(null);
       setScanHint(null);
@@ -1054,9 +1141,23 @@ export default function App() {
   );
   const hideTeamChannelPickers =
     Boolean(selectedProjectId) && projectPresetHasTeamChannel;
-  const showTeamsPresetSummary = hideTeamChannelPickers && channelReady;
+  const showTeamsPresetSummary = hideTeamChannelPickers;
   const showFullTeamChannelPickers =
-    teams.length > 0 && (!hideTeamChannelPickers || !channelReady);
+    teams.length > 0 && !hideTeamChannelPickers;
+  useEffect(() => {
+    if (!hideTeamChannelPickers || channelReady || !currentProjectPreset) return;
+    const presetTeamId = currentProjectPreset.teamId?.trim() ?? '';
+    const presetChannelId = currentProjectPreset.channelId?.trim() ?? '';
+    if (!presetTeamId || !presetChannelId) return;
+    if (!selectedTeamId) setSelectedTeamId(presetTeamId);
+    if (!selectedChannelId) setSelectedChannelId(presetChannelId);
+  }, [
+    hideTeamChannelPickers,
+    channelReady,
+    currentProjectPreset,
+    selectedTeamId,
+    selectedChannelId,
+  ]);
   const projectPresetHasSharingUrl = Boolean(
     currentProjectPreset?.sharingUrl?.trim(),
   );
@@ -1128,6 +1229,8 @@ export default function App() {
       <p className="sub">
         Chọn channel Teams → dán link Excel → xem dữ liệu và đăng thread theo màn hình
         (Azure Graph).
+        {' '}
+        <a href="/dashboard/jobs">Mở Jobs Dashboard</a>
       </p>
       <section className="card steps-overview">
         <Steps
@@ -1147,11 +1250,11 @@ export default function App() {
 
       {status && (
         <div style={{ marginBottom: '1rem' }}>
-          {status.graphConfigured ? (
+          {/* {status.graphConfigured ? (
             <span className="pill">Graph đã cấu hình</span>
           ) : (
             <span className="pill warn">Chưa cấu hình Graph</span>
-          )}
+          )} */}
           <span className="meta" style={{ display: 'block', marginTop: '0.5rem' }}>
             {status.hint}
           </span>
@@ -1512,9 +1615,9 @@ export default function App() {
                 >
                   {loading ? 'Đang xử lý…' : 'Mở file và tải danh sách sheet'}
                 </Button>
-                <Button type="link" onClick={() => setExcelLinkManualEntry(true)}>
+                {/* <Button type="link" onClick={() => setExcelLinkManualEntry(true)}>
                   Nhập link khác (không lưu vào dự án)
-                </Button>
+                </Button> */}
               </Space>
               <p className="meta" style={{ marginTop: '0.65rem' }}>
                 Đổi link mặc định: bấm <strong>Sửa</strong> ở bước dự án.
@@ -1633,7 +1736,7 @@ export default function App() {
                 {grid.values.map((row, ri) => (
                   <tr key={ri}>
                     {row.map((cell, ci) => (
-                      <td key={ci}>{formatCell(cell)}</td>
+                      <td key={ci}>{formatCellForPreview(grid.values, ri, ci, cell)}</td>
                     ))}
                   </tr>
                 ))}
@@ -1932,6 +2035,36 @@ export default function App() {
               allowClear
             />
           </div>
+          <div className="project-preset-field">
+            <div className="project-preset-label">Báo cáo 17:00</div>
+            <p className="project-preset-hint">
+              Bật/Tắt theo dự án.
+            </p>
+            <div>
+            <Switch
+              checked={projectDailyReportEnabledInput}
+              onChange={(v) => setProjectDailyReportEnabledInput(v)}
+              checkedChildren="Bật"
+              unCheckedChildren="Tắt"
+              style={{ width: 150, }}
+            />
+            </div>
+            
+            <div style={{ marginTop: 10 }}>
+              <Button
+                onClick={() => void runDailySummaryNow()}
+                loading={runDailySummaryLoading}
+                disabled={!projectEditId}
+              >
+                Tổng hợp ngay
+              </Button>
+              {!projectEditId && (
+                <p className="project-preset-hint" style={{ marginTop: 8 }}>
+                  Lưu dự án trước, sau đó mở lại popup Sửa để chạy "Tổng hợp ngay".
+                </p>
+              )}
+            </div>
+          </div>
           {projectEditId && (
             <p className="project-preset-hint" style={{ marginTop: 0 }}>
               Root report messageId:{' '}
@@ -2040,7 +2173,7 @@ export default function App() {
                     {grid.values.map((row, ri) => (
                       <tr key={ri}>
                         {row.map((cell, ci) => (
-                          <td key={ci}>{formatCell(cell)}</td>
+                          <td key={ci}>{formatCellForPreview(grid.values, ri, ci, cell)}</td>
                         ))}
                       </tr>
                     ))}
@@ -2262,11 +2395,49 @@ function buildPreviewHtml(grid: UsedRange): string {
   const title = escapeHtml(grid.worksheetName);
   const rows = grid.values
     .map(
-      (row) =>
-        `<tr>${row.map((c) => `<td>${escapeHtml(formatCell(c))}</td>`).join('')}</tr>`,
+      (row, ri) =>
+        `<tr>${row.map((c, ci) => `<td>${escapeHtml(formatCellForPreview(grid.values, ri, ci, c))}</td>`).join('')}</tr>`,
     )
     .join('');
   return `<p><strong>Netko Bridge</strong> — sheet «${title}»</p><table border="1" cellpadding="4">${rows}</table>`;
+}
+
+function formatCellForPreview(
+  values: (string | number | boolean)[][],
+  rowIdx: number,
+  colIdx: number,
+  v: string | number | boolean,
+): string {
+  if (rowIdx <= 0) return formatCell(v);
+  const header = String(values[0]?.[colIdx] ?? '')
+    .trim()
+    .toLowerCase();
+  if (header === 'start' || header === 'end') {
+    return formatDateCell(v);
+  }
+  return formatCell(v);
+}
+
+function formatDateCell(v: string | number | boolean): string {
+  if (v === null || v === undefined || v === '') return '';
+  const raw =
+    typeof v === 'number'
+      ? v
+      : typeof v === 'string' && /^\d+(\.\d+)?$/.test(v.trim())
+        ? Number(v.trim())
+        : NaN;
+  if (Number.isFinite(raw) && raw > 0) {
+    // Excel serial date -> JS Date (day 1 = 1899-12-31; adjust with 1899-12-30 baseline)
+    const ms = Math.round((raw - 25569) * 86_400_000);
+    const d = new Date(ms);
+    if (!Number.isNaN(d.getTime())) {
+      const dd = String(d.getDate()).padStart(2, '0');
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const yyyy = String(d.getFullYear());
+      return `${dd}/${mm}/${yyyy}`;
+    }
+  }
+  return formatCell(v);
 }
 
 function buildReplyPreviewText(toneKey: string): string {

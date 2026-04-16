@@ -30,7 +30,7 @@ export function findColumnIndex(
   }
   for (const cand of candidates) {
     const c = normKey(cand);
-    const i = H.findIndex((h) => h.includes(c) || c.includes(h));
+    const i = H.findIndex((h) => Boolean(h) && (h.includes(c) || c.includes(h)));
     if (i >= 0) return i;
   }
   return -1;
@@ -85,6 +85,7 @@ function findTaskColumnIndex(
     const c = normKey(cand);
     const i = H.findIndex((h, idx) => {
       if (blocked.has(idx)) return false;
+      if (!h) return false;
       if (!(h.includes(c) || c.includes(h))) return false;
       if (c === 'task' && isScreenTaskHeaderOnly(h)) return false;
       return true;
@@ -99,6 +100,9 @@ const COL_ASSIGNEE = [
   'assignee nickname',
   'assignee name',
   'assignee id',
+  'nickname',
+  'nick name',
+  'nick',
   'pic',
   'owner',
 ];

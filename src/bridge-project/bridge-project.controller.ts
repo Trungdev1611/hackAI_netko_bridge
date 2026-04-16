@@ -21,6 +21,7 @@ export class BridgeProjectController {
       tenantId?: string;
       githubRepo?: string;
       gitlabProjectPath?: string;
+      dailyReportEnabled?: boolean;
     },
   ) {
     return this.svc.create(body);
@@ -39,6 +40,7 @@ export class BridgeProjectController {
       githubRepo?: string;
       gitlabProjectPath?: string;
       reportRootMessageId?: string;
+      dailyReportEnabled?: boolean;
     },
   ) {
     return this.svc.update(id, body);

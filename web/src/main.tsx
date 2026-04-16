@@ -2,7 +2,9 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ConfigProvider } from 'antd';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import App from './App';
+import JobsDashboardPage from './JobsDashboardPage';
 import './index.css';
 
 const queryClient = new QueryClient({
@@ -25,7 +27,13 @@ createRoot(document.getElementById('root')!).render(
           },
         }}
       >
-        <App />
+        <BrowserRouter>
+          <Routes>
+            <Route path="/" element={<App />} />
+            <Route path="/dashboard/jobs" element={<JobsDashboardPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </BrowserRouter>
       </ConfigProvider>
     </QueryClientProvider>
   </StrictMode>,

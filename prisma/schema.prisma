@@ -44,8 +44,26 @@ model BridgeProject {
   githubRepo        String?  @unique
   gitlabProjectPath String?  @unique
   reportRootMessageId String?
+  lastSuccessfulDeploySha String?
+  dailyReportEnabled Boolean @default(false)
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
+  dailyReportLogs   DailySummaryReportLog[]
 
   @@unique([teamId, channelId])
+}
+
+model DailySummaryReportLog {
+  id          String   @id @default(cuid())
+  projectId   String
+  reportDate  String
+  triggerMode String
+  payload     Json
+  sentAt      DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  project BridgeProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, reportDate])
+  @@index([reportDate])
 }

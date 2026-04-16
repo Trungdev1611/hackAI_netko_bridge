@@ -7,6 +7,12 @@ export interface SendChannelMessageResult {
   webUrl?: string;
 }
 
+export type InlineMentionInput = {
+  token: string;
+  email: string;
+  fallbackText?: string;
+};
+
 /** Payload Graph POST /teams/{id}/channels/{id}/messages */
 interface GraphChannelMessageBody {
   body: { contentType: string; content: string };
@@ -242,6 +248,7 @@ export class TeamsChannelService {
   async sendChannelMessage(params: {
     html: string;
     mentionEmails?: string[];
+    inlineMentions?: InlineMentionInput[];
     teamId?: string;
     channelId?: string;
   }): Promise<SendChannelMessageResult> {
@@ -253,6 +260,7 @@ export class TeamsChannelService {
     const body = await this.buildMessageBody(
       params.html,
       params.mentionEmails ?? [],
+      params.inlineMentions ?? [],
     );
     const path = `/teams/${teamId}/channels/${channelId}/messages`;
     const res = (await client.api(path).post(body)) as {
@@ -275,6 +283,7 @@ export class TeamsChannelService {
     rootMessageId: string;
     html: string;
     mentionEmails?: string[];
+    inlineMentions?: InlineMentionInput[];
   }): Promise<SendChannelMessageResult> {
     const { teamId, channelId } = this.resolveTeamChannel(
       params.teamId,
@@ -288,6 +297,7 @@ export class TeamsChannelService {
     const body = await this.buildMessageBody(
       params.html,
       params.mentionEmails ?? [],
+      params.inlineMentions ?? [],
     );
     const path = `/teams/${teamId}/channels/${channelId}/messages/${encodeURIComponent(mid)}/replies`;
     const res = (await client.api(path).post(body)) as {
@@ -318,26 +328,47 @@ export class TeamsChannelService {
   private async buildMessageBody(
     html: string,
     mentionEmails: string[],
+    inlineMentions: InlineMentionInput[],
   ): Promise<GraphChannelMessageBody> {
     const incoming = [...new Set(mentionEmails.map((e) => e.trim()).filter(Boolean))];
+    const inlineIncoming = inlineMentions
+      .map((x) => ({
+        token: x.token.trim(),
+        email: x.email.trim(),
+        fallbackText: (x.fallbackText ?? '').trim(),
+      }))
+      .filter((x) => x.token && x.email);
     const emails = this.isMentionDisabled() ? [] : incoming;
-    if (incoming.length > 0 && emails.length === 0) {
+    const inline = this.isMentionDisabled() ? [] : inlineIncoming;
+    if (incoming.length + inlineIncoming.length > 0 && emails.length + inline.length === 0) {
       this.log.warn(
         'TEAMS_DISABLE_MENTION đang bật: bỏ qua mentionEmails và gửi message không mention.',
       );
     }
     const mentions: GraphMention[] = [];
-    let extraHtml = '';
+    let content = html.trim();
+    const mentionedEmailKeys = new Set<string>();
 
-    for (let i = 0; i < emails.length; i++) {
-      const email = emails[i];
+    for (const im of inlineIncoming) {
+      if (!inline.length) {
+        content = content.split(im.token).join(escapeHtml(im.fallbackText || im.email));
+      }
+    }
+
+    for (let i = 0; i < inline.length; i++) {
+      const im = inline[i];
+      const email = im.email;
       const user = await this.findUserByEmail(email);
       if (!user) {
-        throw new Error(`Không tìm thấy user Azure AD với mail/UPN: ${email}`);
+        this.log.warn(`Không tìm thấy user Azure AD với mail/UPN: ${email}; fallback plain text`);
+        content = content
+          .split(im.token)
+          .join(escapeHtml(im.fallbackText || email));
+        continue;
       }
       const displayName = user.displayName ?? email;
       mentions.push({
-        id: i,
+        id: mentions.length,
         mentionText: displayName,
         mentioned: {
           user: {
@@ -347,11 +378,38 @@ export class TeamsChannelService {
           },
         },
       });
-      extraHtml += `<span><at id="${i}">${escapeHtml(displayName)}</at></span>${i < emails.length - 1 ? ' ' : ''}`;
+      const mentionId = mentions.length - 1;
+      content = content
+        .split(im.token)
+        .join(`<at id="${mentionId}">${escapeHtml(displayName)}</at>`);
+      mentionedEmailKeys.add(email.toLowerCase());
     }
 
-    let content = html.trim();
-    if (emails.length) {
+    let extraHtml = '';
+    const topEmails = emails.filter((e) => !mentionedEmailKeys.has(e.trim().toLowerCase()));
+    for (let i = 0; i < topEmails.length; i++) {
+      const email = topEmails[i];
+      const user = await this.findUserByEmail(email);
+      if (!user) {
+        throw new Error(`Không tìm thấy user Azure AD với mail/UPN: ${email}`);
+      }
+      const displayName = user.displayName ?? email;
+      mentions.push({
+        id: mentions.length,
+        mentionText: displayName,
+        mentioned: {
+          user: {
+            id: user.id,
+            displayName,
+            userIdentityType: 'aadUser',
+          },
+        },
+      });
+      const mentionId = mentions.length - 1;
+      extraHtml += `<span><at id="${mentionId}">${escapeHtml(displayName)}</at></span>${i < topEmails.length - 1 ? ' ' : ''}`;
+    }
+
+    if (topEmails.length) {
       content = `<p>${extraHtml}</p>${content}`;
     }
 
