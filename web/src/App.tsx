@@ -54,6 +54,13 @@ type ChannelRow = {
   description?: string;
   membershipType?: string;
 };
+type ProjectFormErrors = {
+  name?: string;
+  teamId?: string;
+  channelId?: string;
+  githubRepo?: string;
+  gitlabProjectPath?: string;
+};
 
 type SendResult = { messageId: string; webUrl?: string };
 
@@ -180,6 +187,7 @@ export default function App() {
   const [projectGithubRepoInput, setProjectGithubRepoInput] = useState('');
   const [projectGitlabPathInput, setProjectGitlabPathInput] = useState('');
   const [projectDailyReportEnabledInput, setProjectDailyReportEnabledInput] = useState(false);
+  const [projectFormErrors, setProjectFormErrors] = useState<ProjectFormErrors>({});
   const [reportInitModalOpen, setReportInitModalOpen] = useState(false);
   const [reportInitProjectIdInput, setReportInitProjectIdInput] = useState('');
   const [reportInitLoading, setReportInitLoading] = useState(false);
@@ -392,6 +400,7 @@ export default function App() {
     setProjectGithubRepoInput('');
     setProjectGitlabPathInput('');
     setProjectDailyReportEnabledInput(false);
+    setProjectFormErrors({});
     setProjectModalOpen(true);
   };
 
@@ -406,6 +415,7 @@ export default function App() {
     setProjectGithubRepoInput(p.githubRepo ?? '');
     setProjectGitlabPathInput(p.gitlabProjectPath ?? '');
     setProjectDailyReportEnabledInput(Boolean(p.dailyReportEnabled));
+    setProjectFormErrors({});
     setProjectModalOpen(true);
   };
 
@@ -722,27 +732,27 @@ export default function App() {
     };
 
     const name = projectNameInput.trim();
-    if (!name) {
-      setError('Tên dự án không được để trống.');
-      return;
-    }
     const teamId = projectTeamIdInput.trim();
     const channelId = projectChannelIdInput.trim();
-    if (!teamId || !channelId) {
-      setError('Team và channel là bắt buộc khi lưu dự án.');
-      return;
-    }
     const sharingUrlTrim = projectSharingUrlInput.trim();
     const githubRepoTrim = projectGithubRepoInput.trim();
     const gitlabPathTrim = projectGitlabPathInput.trim();
+    const nextErrors: ProjectFormErrors = {};
+    if (!name) nextErrors.name = 'Tên dự án là bắt buộc.';
+    if (!teamId) nextErrors.teamId = 'Team là bắt buộc.';
+    if (!channelId) nextErrors.channelId = 'Channel là bắt buộc.';
     if (!isValidGithubRepoInput(githubRepoTrim)) {
-      setError('GitHub repo không hợp lệ. Nhập owner/repo hoặc link github.com/org/repo.');
-      return;
+      nextErrors.githubRepo = 'GitHub repo không hợp lệ. Nhập owner/repo hoặc link github.com/org/repo.';
     }
     if (!isValidGitlabProjectInput(gitlabPathTrim)) {
-      setError('GitLab project không hợp lệ. Nhập group/project, project ID hoặc link gitlab.com/group/project.');
+      nextErrors.gitlabProjectPath = 'GitLab project không hợp lệ. Nhập group/project, project ID hoặc link gitlab.com/group/project.';
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setProjectFormErrors(nextErrors);
+      setError(nextErrors.name ?? nextErrors.teamId ?? nextErrors.channelId ?? nextErrors.githubRepo ?? nextErrors.gitlabProjectPath ?? 'Dữ liệu dự án không hợp lệ.');
       return;
     }
+    setProjectFormErrors({});
     setProjectSaveLoading(true);
     setError(null);
     try {
@@ -787,7 +797,9 @@ export default function App() {
       }
       setProjectModalOpen(false);
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : String(e));
+      const msg = e instanceof Error ? e.message : String(e);
+      setError(msg);
+      message.error(msg);
     } finally {
       setProjectSaveLoading(false);
     }
@@ -1620,7 +1632,7 @@ export default function App() {
                 </Button> */}
               </Space>
               <p className="meta" style={{ marginTop: '0.65rem' }}>
-                Đổi link mặc định: bấm <strong>Sửa</strong> ở bước dự án.
+                Đổi link: bấm <strong>Sửa</strong> ở bước dự án.
               </p>
             </div>
           ) : (
@@ -1904,13 +1916,22 @@ export default function App() {
 
       <Modal
         open={projectModalOpen}
-        onCancel={() => setProjectModalOpen(false)}
+        onCancel={() => {
+          setProjectFormErrors({});
+          setProjectModalOpen(false);
+        }}
         onOk={() => saveProject()}
         okText={projectEditId ? 'Cập nhật dự án' : 'Tạo dự án'}
         cancelText="Hủy"
         confirmLoading={projectSaveLoading}
+        okButtonProps={{
+          disabled:
+            !projectNameInput.trim() ||
+            !projectTeamIdInput.trim() ||
+            !projectChannelIdInput.trim(),
+        }}
         title={projectEditId ? 'Sửa dự án' : 'Tạo dự án mới'}
-        width={520}
+        width="min(820px, calc(100vw - 24px))"
         destroyOnClose
         classNames={{
           header: 'project-preset-modal__header',
@@ -1935,22 +1956,36 @@ export default function App() {
             )}
           </p>
           <div className="project-preset-field">
-            <div className="project-preset-label">Tên dự án</div>
+            <div className="project-preset-label">
+              Tên dự án <span className="project-preset-required">*</span>
+            </div>
             <Input
+              status={projectFormErrors.name ? 'error' : undefined}
               value={projectNameInput}
-              onChange={(e) => setProjectNameInput(e.target.value)}
+              onChange={(e) => {
+                setProjectNameInput(e.target.value);
+                if (projectFormErrors.name) {
+                  setProjectFormErrors((prev) => ({ ...prev, name: undefined }));
+                }
+              }}
               placeholder="Ví dụ: Mobile Banking Q4"
               allowClear
             />
+            {projectFormErrors.name && (
+              <p className="project-preset-error">{projectFormErrors.name}</p>
+            )}
           </div>
           <div className="project-preset-field">
-            <div className="project-preset-label">Team mặc định</div>
+            <div className="project-preset-label">
+              Team <span className="project-preset-required">*</span>
+            </div>
             <p className="project-preset-hint">
               Chọn từ danh sách hoặc dán Team ID (GUID) vào ô dưới.
             </p>
             <Select
               showSearch
               allowClear
+              status={projectFormErrors.teamId ? 'error' : undefined}
               className="project-preset-select"
               value={projectTeamIdInput || undefined}
               placeholder="Chọn team…"
@@ -1958,24 +1993,43 @@ export default function App() {
               onChange={(id) => {
                 setProjectTeamIdInput(String(id ?? ''));
                 setProjectChannelIdInput('');
+                if (projectFormErrors.teamId || projectFormErrors.channelId) {
+                  setProjectFormErrors((prev) => ({
+                    ...prev,
+                    teamId: undefined,
+                    channelId: undefined,
+                  }));
+                }
               }}
               notFoundContent="Không có team — nhập ID thủ công"
             />
             <Input
               className="project-preset-id-input"
+              status={projectFormErrors.teamId ? 'error' : undefined}
               value={projectTeamIdInput}
-              onChange={(e) => setProjectTeamIdInput(e.target.value)}
+              onChange={(e) => {
+                setProjectTeamIdInput(e.target.value);
+                if (projectFormErrors.teamId) {
+                  setProjectFormErrors((prev) => ({ ...prev, teamId: undefined }));
+                }
+              }}
               placeholder="Team ID (nếu chọn tay)"
             />
+            {projectFormErrors.teamId && (
+              <p className="project-preset-error">{projectFormErrors.teamId}</p>
+            )}
           </div>
           <div className="project-preset-field">
-            <div className="project-preset-label">Channel mặc định</div>
+            <div className="project-preset-label">
+              Channel <span className="project-preset-required">*</span>
+            </div>
             <p className="project-preset-hint">
               Chọn team trước, rồi chọn channel hoặc dán Channel ID.
             </p>
             <Select
               showSearch
               allowClear
+              status={projectFormErrors.channelId ? 'error' : undefined}
               className="project-preset-select"
               value={projectChannelIdInput || undefined}
               placeholder={
@@ -1991,18 +2045,32 @@ export default function App() {
                   ? `${c.displayName} (${c.membershipType})`
                   : c.displayName,
               }))}
-              onChange={(id) => setProjectChannelIdInput(String(id ?? ''))}
+              onChange={(id) => {
+                setProjectChannelIdInput(String(id ?? ''));
+                if (projectFormErrors.channelId) {
+                  setProjectFormErrors((prev) => ({ ...prev, channelId: undefined }));
+                }
+              }}
               notFoundContent="Không có channel — nhập ID thủ công"
             />
             <Input
               className="project-preset-id-input"
+              status={projectFormErrors.channelId ? 'error' : undefined}
               value={projectChannelIdInput}
-              onChange={(e) => setProjectChannelIdInput(e.target.value)}
+              onChange={(e) => {
+                setProjectChannelIdInput(e.target.value);
+                if (projectFormErrors.channelId) {
+                  setProjectFormErrors((prev) => ({ ...prev, channelId: undefined }));
+                }
+              }}
               placeholder="Channel ID (nếu chọn tay)"
             />
+            {projectFormErrors.channelId && (
+              <p className="project-preset-error">{projectFormErrors.channelId}</p>
+            )}
           </div>
           <div className="project-preset-field">
-            <div className="project-preset-label">Link Excel mặc định</div>
+            <div className="project-preset-label">Link Excel</div>
             <p className="project-preset-hint">Tuỳ chọn — link chia sẻ SharePoint.</p>
             <Input
               value={projectSharingUrlInput}
@@ -2017,11 +2085,20 @@ export default function App() {
               Dạng owner/repo hoặc link GitHub đầy đủ.
             </p>
             <Input
+              status={projectFormErrors.githubRepo ? 'error' : undefined}
               value={projectGithubRepoInput}
-              onChange={(e) => setProjectGithubRepoInput(e.target.value)}
+              onChange={(e) => {
+                setProjectGithubRepoInput(e.target.value);
+                if (projectFormErrors.githubRepo) {
+                  setProjectFormErrors((prev) => ({ ...prev, githubRepo: undefined }));
+                }
+              }}
               placeholder="org/repo hoặc https://github.com/org/repo"
               allowClear
             />
+            {projectFormErrors.githubRepo && (
+              <p className="project-preset-error">{projectFormErrors.githubRepo}</p>
+            )}
           </div>
           <div className="project-preset-field">
             <div className="project-preset-label">GitLab Project</div>
@@ -2029,11 +2106,23 @@ export default function App() {
               Dạng group/project, numeric ID hoặc link GitLab đầy đủ.
             </p>
             <Input
+              status={projectFormErrors.gitlabProjectPath ? 'error' : undefined}
               value={projectGitlabPathInput}
-              onChange={(e) => setProjectGitlabPathInput(e.target.value)}
+              onChange={(e) => {
+                setProjectGitlabPathInput(e.target.value);
+                if (projectFormErrors.gitlabProjectPath) {
+                  setProjectFormErrors((prev) => ({
+                    ...prev,
+                    gitlabProjectPath: undefined,
+                  }));
+                }
+              }}
               placeholder="group/project hoặc https://gitlab.com/group/project"
               allowClear
             />
+            {projectFormErrors.gitlabProjectPath && (
+              <p className="project-preset-error">{projectFormErrors.gitlabProjectPath}</p>
+            )}
           </div>
           <div className="project-preset-field">
             <div className="project-preset-label">Báo cáo 17:00</div>

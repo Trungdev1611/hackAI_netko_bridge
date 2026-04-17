@@ -1,4 +1,15 @@
 services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
@@ -24,9 +35,33 @@ services:
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-hackai}:${POSTGRES_PASSWORD:-hackai}@postgres:5432/${POSTGRES_DB:-hackai}?schema=public
       PORT: 3000
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      APP_PROCESS_ROLE: api
+      BULLMQ_SCHEDULER_ENABLED: "true"
     env_file:
       - .env
     depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+
+  worker:
+    build: .
+    restart: unless-stopped
+    command: npm run start:worker
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-hackai}:${POSTGRES_PASSWORD:-hackai}@postgres:5432/${POSTGRES_DB:-hackai}?schema=public
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      APP_PROCESS_ROLE: worker
+      BULLMQ_SCHEDULER_ENABLED: "false"
+    env_file:
+      - .env
+    depends_on:
+      redis:
+        condition: service_healthy
       postgres:
         condition: service_healthy
 

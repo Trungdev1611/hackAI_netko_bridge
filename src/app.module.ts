@@ -10,6 +10,7 @@ import { UserMapModule } from './user-map/user-map.module';
 import { BridgeProjectModule } from './bridge-project/bridge-project.module';
 import { DeployReportModule } from './deploy-report/deploy-report.module';
 import { OpsModule } from './ops/ops.module';
+import { QueueModule } from './queue/queue.module';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { OpsModule } from './ops/ops.module';
     }),
     ScheduleModule.forRoot(),
     PrismaModule,
+    QueueModule,
     GraphModule,
     ExcelTeamsModule,
     TeamsChannelModule,

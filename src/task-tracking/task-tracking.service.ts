@@ -6,7 +6,6 @@ import {
   Logger,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Cron, CronExpression } from '@nestjs/schedule';
 import { Prisma } from '@prisma/client';
 import { ExcelTeamsService } from '../excel-teams/excel-teams.service';
 import { GraphService } from '../graph/graph.service';
@@ -236,12 +235,17 @@ export class TaskTrackingService {
     return { processed, log };
   }
 
-  // @Cron('*/15 * * * * *')
-  @Cron(process.env.TASK_MILESTONE_CRON ?? '*/15 * * * * *')
-  async milestoneCron() {
-    if (this.config.get<string>('TASK_CRON_DISABLED') === 'true') return;
-    const r = await this.processMilestones();
-    if (r.processed > 0) this.log.log(`Milestone cron: ${r.processed} hành động`);
+  // Runner entrypoint allows queue workers to execute milestone logic without duplicating code.
+  async runMilestoneRunner(triggerMode: 'cron' | 'manual' | 'queue') {
+    const trace = `[task-milestone][${triggerMode}]`;
+    const result = await this.processMilestones();
+    if (result.processed > 0) {
+      this.log.log(`${trace} processed=${result.processed}`);
+    }
+    if (result.log.length) {
+      this.log.warn(`${trace} details=${result.log.join(' | ')}`);
+    }
+    return result;
   }
 
   private normalizeRoleKey(taskKey: string): string {

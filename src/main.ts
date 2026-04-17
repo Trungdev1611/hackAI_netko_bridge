@@ -10,6 +10,7 @@ async function bootstrap() {
       'http://127.0.0.1:5173',
       'https://rolled-once-buy-sin.trycloudflare.com',
       'https://responding-nat-step-conflicts.trycloudflare.com',
+      'https://agencies-lived-dial-streams.trycloudflare.com',
       ...(process.env.CORS_ORIGINS?.split(',').map((s) => s.trim()) ?? []),
     ].filter(Boolean),
     methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],

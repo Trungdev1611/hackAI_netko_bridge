@@ -6,11 +6,17 @@ import {
   HttpCode,
   Post,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { TaskTrackingQueueService } from './task-tracking.queue.service';
 import { TaskTrackingService } from './task-tracking.service';
 
 @Controller('task-tracking')
 export class TaskTrackingController {
-  constructor(private readonly task: TaskTrackingService) {}
+  constructor(
+    private readonly task: TaskTrackingService,
+    private readonly queue: TaskTrackingQueueService,
+    private readonly config: ConfigService,
+  ) {}
 
   @Get()
   list() {
@@ -109,6 +115,12 @@ export class TaskTrackingController {
   @Post('run-milestones')
   @HttpCode(200)
   async runMilestones() {
-    return this.task.processMilestones();
+    const useQueue = (this.config.get<string>('BULLMQ_MANUAL_TRIGGERS_USE_QUEUE') ?? 'true')
+      .trim()
+      .toLowerCase();
+    if (['0', 'false', 'no', 'off'].includes(useQueue)) {
+      return this.task.runMilestoneRunner('manual');
+    }
+    return this.queue.enqueueMilestoneRun('manual');
   }
 }

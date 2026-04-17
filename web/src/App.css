@@ -792,6 +792,8 @@ tr:nth-child(even) td {
 
 .project-preset-modal__body {
   padding-top: 0.5rem;
+  max-height: 70vh;
+  overflow-y: auto;
 }
 
 .project-preset-modal__footer {
@@ -834,11 +836,23 @@ tr:nth-child(even) td {
   letter-spacing: 0.01em;
 }
 
+.project-preset-required {
+  color: #d4380d;
+  margin-left: 0.2rem;
+}
+
 .project-preset-hint {
   margin: 0;
   font-size: 0.78rem;
   color: var(--muted);
   line-height: 1.35;
+}
+
+.project-preset-error {
+  margin: 0.15rem 0 0;
+  font-size: 0.76rem;
+  color: #d4380d;
+  line-height: 1.3;
 }
 
 .project-preset-select {

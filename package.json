@@ -5,9 +5,11 @@
   "scripts": {
     "postinstall": "prisma generate",
     "build": "prisma generate && nest build",
-    "start": "nest start",
-    "start:dev": "nest start --watch",
-    "dev": "nest start --watch",
+    "start": "APP_PROCESS_ROLE=api nest start",
+    "start:dev": "APP_PROCESS_ROLE=api nest start --watch",
+    "start:worker": "APP_PROCESS_ROLE=worker nest start --entryFile worker",
+    "start:worker:dev": "APP_PROCESS_ROLE=worker nest start --entryFile worker --watch",
+    "dev": "APP_PROCESS_ROLE=api nest start --watch",
     "start:prod": "node dist/main",
     "db:push": "prisma db push",
     "db:migrate": "prisma migrate deploy",
@@ -23,6 +25,8 @@
     "@nestjs/platform-express": "^10.4.15",
     "@nestjs/schedule": "^4.1.2",
     "@prisma/client": "^5.22.0",
+    "bullmq": "^5.74.1",
+    "ioredis": "^5.10.1",
     "ngrok": "^5.0.0-beta.2",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1"

@@ -8,16 +8,26 @@ import './App.css';
 
 type QueuePreviewItem = {
   jobType: 'daily-summary' | 'task-milestone';
-  scopeId: string;
+  queueName: string;
+  jobId: string;
+  jobName: string;
+  scopeId: string | null;
   scopeName: string;
-  status: 'scheduled';
-  nextRunAt: string;
-  etaSeconds: number;
-  schedule: string;
+  status: 'waiting' | 'active' | 'delayed' | 'failed' | 'completed';
+  nextRunAt: string | null;
+  etaSeconds: number | null;
+  attemptsMade: number;
+  attemptsMax: number | null;
+  schedule: string | null;
+  failedReason: string | null;
 };
 
 type QueuePreviewRes = {
   now: string;
+  counts: {
+    dailySummary: Record<string, number>;
+    taskMilestone: Record<string, number>;
+  };
   items: QueuePreviewItem[];
 };
 
@@ -53,8 +63,8 @@ export default function JobsDashboardPage() {
   });
 
   const projectOptions = (queuePreview?.items ?? [])
-    .filter((x) => x.jobType === 'daily-summary')
-    .map((x) => ({ value: x.scopeId, label: x.scopeName }));
+    .filter((x) => x.jobType === 'daily-summary' && Boolean(x.scopeId))
+    .map((x) => ({ value: x.scopeId as string, label: x.scopeName }));
   const selectedProjectId = projectOptions[0]?.value;
   const selectedProjectName = projectOptions[0]?.label ?? '';
 
@@ -157,7 +167,7 @@ export default function JobsDashboardPage() {
                       <Cell key={entry.name} fill={entry.color} />
                     ))}
                   </Pie>
-                  <Tooltip formatter={(value: number) => `${value}`} />
+                  <Tooltip formatter={(value) => `${Number(value ?? 0)}`} />
                 </PieChart>
               </ResponsiveContainer>
             </div>
@@ -256,34 +266,43 @@ export default function JobsDashboardPage() {
               : 'Đang tải dữ liệu queue...'}
           </span>
         </div>
+        <p className="meta" style={{ marginTop: '0.65rem' }}>
+          Bảng dưới hiển thị hàng đợi xử lý nền (tự động + chạy tay). Trạng thái dễ hiểu:
+          {' '}
+          <strong>Đang chờ</strong>, <strong>Đang chạy</strong>, <strong>Đã lên lịch</strong>, <strong>Lỗi</strong>, <strong>Hoàn tất</strong>.
+        </p>
         <div className="table-wrap" style={{ marginTop: '0.75rem' }}>
           <table>
             <thead>
               <tr>
-                <th>Job type</th>
-                <th>Scope</th>
-                <th>Status</th>
-                <th>Next run at</th>
-                <th>ETA</th>
-                <th>Schedule</th>
+                <th>Công việc</th>
+                <th>Phạm vi</th>
+                <th>Trạng thái</th>
+                <th>Lần chạy kế tiếp</th>
+                <th>Còn bao lâu</th>
+                <th>Số lần thử</th>
+                <th>Lịch tự động</th>
+                <th>Chi tiết lỗi</th>
               </tr>
             </thead>
             <tbody>
               {(queuePreview?.items ?? []).length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="meta">
-                    Chưa có job pending/scheduled.
+                  <td colSpan={8} className="meta">
+                    Chưa có công việc nào trong hàng đợi.
                   </td>
                 </tr>
               ) : (
                 (queuePreview?.items ?? []).map((item) => (
-                  <tr key={`${item.jobType}:${item.scopeId}`}>
-                    <td>{item.jobType}</td>
-                    <td>{item.scopeName}</td>
-                    <td>{item.status}</td>
-                    <td>{new Date(item.nextRunAt).toLocaleString()}</td>
-                    <td>{formatEta(item.etaSeconds)}</td>
+                  <tr key={`${item.jobType}:${item.jobId}`}>
+                    <td>{humanizeJobType(item.jobType)}</td>
+                    <td>{humanizeScope(item.scopeName, item.jobName)}</td>
+                    <td>{humanizeJobStatus(item.status)}</td>
+                    <td>{item.nextRunAt ? new Date(item.nextRunAt).toLocaleString() : '-'}</td>
+                    <td>{item.etaSeconds != null ? formatEtaHuman(item.etaSeconds) : '-'}</td>
+                    <td>{item.attemptsMade}/{item.attemptsMax ?? '-'}</td>
                     <td>{humanizeSchedule(item.schedule)}</td>
+                    <td>{item.failedReason || '-'}</td>
                   </tr>
                 ))
               )}
@@ -324,30 +343,66 @@ function formatEta(seconds: number): string {
   return `${h}h ${rm}m`;
 }
 
-function humanizeSchedule(raw: string): string {
+function formatEtaHuman(seconds: number): string {
+  const raw = formatEta(seconds);
+  return raw.replace('h', ' giờ ').replace('m', ' phút ').replace('s', ' giây').trim();
+}
+
+function humanizeJobType(jobType: QueuePreviewItem['jobType']): string {
+  if (jobType === 'daily-summary') return 'Tổng hợp Daily Summary';
+  if (jobType === 'task-milestone') return 'Theo dõi milestone task';
+  return jobType;
+}
+
+function humanizeScope(scopeName: string, jobName: string): string {
+  if (scopeName === 'repeat-schedule') return 'Lịch tự động';
+  if (scopeName === '-' || !scopeName.trim()) {
+    if (jobName === 'daily-summary.run-all') return 'Tất cả dự án bật daily summary';
+    if (jobName === 'task-milestone.run') return 'Tất cả màn hình đang theo dõi';
+    return 'Toàn hệ thống';
+  }
+  return scopeName;
+}
+
+function humanizeJobStatus(status: QueuePreviewItem['status']): string {
+  if (status === 'waiting') return 'Đang chờ';
+  if (status === 'active') return 'Đang chạy';
+  if (status === 'delayed') return 'Đã lên lịch';
+  if (status === 'failed') return 'Lỗi';
+  if (status === 'completed') return 'Hoàn tất';
+  return status;
+}
+
+function humanizeSchedule(raw: string | null): string {
   if (!raw) return '-';
-  if (/\bEvery\b|\bDaily at\b|\bCustom\b/.test(raw)) return raw;
+  if (/\bEvery\b|\bDaily at\b|\bCustom\b/.test(raw)) {
+    return raw
+      .replace(/^Every (\d+) seconds?/, 'Mỗi $1 giây')
+      .replace(/^Every (\d+) minutes?/, 'Mỗi $1 phút')
+      .replace(/^Daily at ([^ ]+)(.*)$/, 'Mỗi ngày lúc $1$2')
+      .replace(/^Custom/, 'Tùy chỉnh');
+  }
   const withTz = raw.match(/^(.+)\s+\(([^)]+)\)$/);
   if (withTz) {
     const expr = withTz[1].trim();
     const zone = withTz[2].trim();
     if (expr === '0 0 17 * * *') {
-      return `Daily at 17:00 ${zone} (${expr})`;
+      return `Mỗi ngày lúc 17:00 (${zone})`;
     }
-    return `Custom ${zone} (${expr})`;
+    return `Lịch tùy chỉnh (${zone})`;
   }
   const everySeconds = raw.match(/^\*\/(\d+)\s+\*\s+\*\s+\*\s+\*\s+\*$/);
   if (everySeconds) {
     const n = Number(everySeconds[1]);
-    return `Every ${n} second${n > 1 ? 's' : ''} (${raw})`;
+    return `Mỗi ${n} giây`;
   }
   const everyMinutes = raw.match(/^0\s+\*\/(\d+)\s+\*\s+\*\s+\*\s+\*$/);
   if (everyMinutes) {
     const n = Number(everyMinutes[1]);
-    return `Every ${n} minute${n > 1 ? 's' : ''} (${raw})`;
+    return `Mỗi ${n} phút`;
   }
   if (raw === '0 0 17 * * * (Asia/Ho_Chi_Minh)') {
-    return 'Daily at 17:00 Asia/Ho_Chi_Minh (0 0 17 * * *)';
+    return 'Mỗi ngày lúc 17:00 (Asia/Ho_Chi_Minh)';
   }
-  return `Custom (${raw})`;
+  return `Lịch tùy chỉnh (${raw})`;
 }

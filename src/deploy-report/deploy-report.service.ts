@@ -1,6 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Cron } from '@nestjs/schedule';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { mkdir, appendFile } from 'fs/promises';
 import { dirname, resolve } from 'path';
@@ -66,9 +65,8 @@ export class DeployReportService {
     private readonly prisma: PrismaService,
   ) {}
 
-  @Cron('0 0 17 * * *', { timeZone: 'Asia/Ho_Chi_Minh' })
-  async runDailySummaryCron(): Promise<void> {
-    const trace = '[daily-summary][cron]';
+  async runDailySummaryAllRunner(triggerMode: 'cron' | 'queue'): Promise<void> {
+    const trace = `[daily-summary][${triggerMode}]`;
     await this.logWithFile('log', `${trace} started`);
     const projects = await this.prisma.bridgeProject.findMany({
       where: { dailyReportEnabled: true },
@@ -77,7 +75,7 @@ export class DeployReportService {
     await this.logWithFile('log', `${trace} projects=${projects.length}`);
     for (const p of projects) {
       try {
-        await this.runDailySummaryForProject(p.id, 'cron');
+        await this.runDailySummaryRunner(p.id, triggerMode);
       } catch (e: unknown) {
         await this.logWithFile(
           'error',
@@ -89,7 +87,13 @@ export class DeployReportService {
   }
 
   async runDailySummaryNow(projectId: string) {
-    return this.runDailySummaryForProject(projectId, 'manual');
+    return this.runDailySummaryRunner(projectId, 'manual');
+  }
+
+  // Runner entrypoint is shared by cron/manual/queue to keep business logic in one place.
+  async runDailySummaryRunner(projectId: string, triggerMode: 'cron' | 'manual' | 'queue') {
+    const normalizedProjectId = projectId.trim();
+    return this.runDailySummaryForProject(normalizedProjectId, triggerMode);
   }
 
   async handleGithubWebhook(params: {
@@ -697,7 +701,10 @@ export class DeployReportService {
     );
   }
 
-  private async runDailySummaryForProject(projectId: string, triggerMode: 'cron' | 'manual') {
+  private async runDailySummaryForProject(
+    projectId: string,
+    triggerMode: 'cron' | 'manual' | 'queue',
+  ) {
     const trace = `[daily-summary][${triggerMode}]`;
     const project = await this.prisma.bridgeProject.findUnique({ where: { id: projectId } });
     if (!project) {
