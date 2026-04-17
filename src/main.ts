@@ -9,6 +9,7 @@ async function bootstrap() {
       'http://localhost:5173',
       'http://127.0.0.1:5173',
       'https://rolled-once-buy-sin.trycloudflare.com',
+      'https://positions-governor-draws-clear.trycloudflare.com',
       'https://responding-nat-step-conflicts.trycloudflare.com',
       ...(process.env.CORS_ORIGINS?.split(',').map((s) => s.trim()) ?? []),
     ].filter(Boolean),

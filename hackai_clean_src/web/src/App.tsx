@@ -1618,7 +1618,7 @@ export default function App() {
                 </Button> */}
               </Space>
               <p className="meta" style={{ marginTop: '0.65rem' }}>
-                Đổi link mặc định: bấm <strong>Sửa</strong> ở bước dự án.
+                Đổi link : bấm <strong>Sửa</strong> ở bước dự án.
               </p>
             </div>
           ) : (
@@ -1942,7 +1942,7 @@ export default function App() {
             />
           </div>
           <div className="project-preset-field">
-            <div className="project-preset-label">Team mặc định</div>
+            <div className="project-preset-label">Team </div>
             <p className="project-preset-hint">
               Chọn từ danh sách hoặc dán Team ID (GUID) vào ô dưới.
             </p>
@@ -1967,7 +1967,7 @@ export default function App() {
             />
           </div>
           <div className="project-preset-field">
-            <div className="project-preset-label">Channel mặc định</div>
+            <div className="project-preset-label">Channel </div>
             <p className="project-preset-hint">
               Chọn team trước, rồi chọn channel hoặc dán Channel ID.
             </p>
@@ -2000,7 +2000,7 @@ export default function App() {
             />
           </div>
           <div className="project-preset-field">
-            <div className="project-preset-label">Link Excel mặc định</div>
+            <div className="project-preset-label">Link Excel </div>
             <p className="project-preset-hint">Tuỳ chọn — link chia sẻ SharePoint.</p>
             <Input
               value={projectSharingUrlInput}

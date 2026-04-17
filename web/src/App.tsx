@@ -6,7 +6,7 @@ import {
   useState,
 } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ReloadOutlined } from '@ant-design/icons';
+import { CopyOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Alert, Button, Input, Modal, Select, Skeleton, Space, Steps, Switch, message } from 'antd';
 import './App.css';
 import { deleteJson, getJson, patchJson, postJson } from './api';
@@ -392,6 +392,7 @@ export default function App() {
     setProjectGithubRepoInput('');
     setProjectGitlabPathInput('');
     setProjectDailyReportEnabledInput(false);
+    setError(null);
     setProjectModalOpen(true);
   };
 
@@ -406,7 +407,34 @@ export default function App() {
     setProjectGithubRepoInput(p.githubRepo ?? '');
     setProjectGitlabPathInput(p.gitlabProjectPath ?? '');
     setProjectDailyReportEnabledInput(Boolean(p.dailyReportEnabled));
+    setError(null);
     setProjectModalOpen(true);
+  };
+
+  const isValidGithubRepoInput = (v: string): boolean => {
+    if (!v) return true;
+    if (/^[^/\s]+\/[^/\s]+$/.test(v)) return true;
+    try {
+      const u = new URL(v);
+      if (!u.hostname.toLowerCase().includes('github.com')) return false;
+      const parts = u.pathname.split('/').filter(Boolean);
+      return parts.length >= 2;
+    } catch {
+      return false;
+    }
+  };
+  const isValidGitlabProjectInput = (v: string): boolean => {
+    if (!v) return true;
+    if (/^\d+$/.test(v)) return true;
+    if (/^[^/\s]+\/[^/\s]+$/.test(v)) return true;
+    try {
+      const u = new URL(v);
+      if (!u.hostname.toLowerCase().includes('gitlab')) return false;
+      const parts = u.pathname.split('/').filter(Boolean);
+      return parts.length >= 2;
+    } catch {
+      return false;
+    }
   };
 
 
@@ -695,32 +723,6 @@ export default function App() {
   );
 
   const saveProject = async () => {
-    const isValidGithubRepoInput = (v: string): boolean => {
-      if (!v) return true;
-      if (/^[^/\s]+\/[^/\s]+$/.test(v)) return true;
-      try {
-        const u = new URL(v);
-        if (!u.hostname.toLowerCase().includes('github.com')) return false;
-        const parts = u.pathname.split('/').filter(Boolean);
-        return parts.length >= 2;
-      } catch {
-        return false;
-      }
-    };
-    const isValidGitlabProjectInput = (v: string): boolean => {
-      if (!v) return true;
-      if (/^\d+$/.test(v)) return true;
-      if (/^[^/\s]+\/[^/\s]+$/.test(v)) return true;
-      try {
-        const u = new URL(v);
-        if (!u.hostname.toLowerCase().includes('gitlab')) return false;
-        const parts = u.pathname.split('/').filter(Boolean);
-        return parts.length >= 2;
-      } catch {
-        return false;
-      }
-    };
-
     const name = projectNameInput.trim();
     if (!name) {
       setError('Tên dự án không được để trống.');
@@ -792,6 +794,28 @@ export default function App() {
       setProjectSaveLoading(false);
     }
   };
+
+  const projectNameError = projectNameInput.trim()
+    ? null
+    : 'Tên dự án là bắt buộc.';
+  const projectTeamError = projectTeamIdInput.trim()
+    ? null
+    : 'Team là bắt buộc.';
+  const projectChannelError = projectChannelIdInput.trim()
+    ? null
+    : 'Channel là bắt buộc.';
+  const projectGithubError = isValidGithubRepoInput(projectGithubRepoInput.trim())
+    ? null
+    : 'GitHub repo không hợp lệ. Nhập owner/repo hoặc link github.com/org/repo.';
+  const projectGitlabError = isValidGitlabProjectInput(projectGitlabPathInput.trim())
+    ? null
+    : 'GitLab project không hợp lệ. Nhập group/project, project ID hoặc link gitlab.com/group/project.';
+  const isProjectFormValid =
+    !projectNameError &&
+    !projectTeamError &&
+    !projectChannelError &&
+    !projectGithubError &&
+    !projectGitlabError;
 
   const removeCurrentProject = async () => {
     const pid = selectedProjectId;
@@ -1549,7 +1573,22 @@ export default function App() {
                     )}
                     {graphAuth.deviceLoginCode ? (
                       <>
-                        Mã: <code>{graphAuth.deviceLoginCode}</code>
+                        Mã:{' '}
+                        <Space size={6} align="center">
+                          <code>{graphAuth.deviceLoginCode}</code>
+                          <Button
+                            size="small"
+                            type="text"
+                            icon={<CopyOutlined />}
+                            aria-label="Copy mã đăng nhập Microsoft"
+                            onClick={() => {
+                              void navigator.clipboard
+                                .writeText(graphAuth.deviceLoginCode ?? '')
+                                .then(() => message.success('Đã copy mã đăng nhập.'))
+                                .catch(() => message.error('Không thể copy mã. Vui lòng thử lại.'));
+                            }}
+                          />
+                        </Space>
                       </>
                     ) : (
                       graphAuth.deviceLoginMessage ?? ''
@@ -1620,7 +1659,7 @@ export default function App() {
                 </Button> */}
               </Space>
               <p className="meta" style={{ marginTop: '0.65rem' }}>
-                Đổi link mặc định: bấm <strong>Sửa</strong> ở bước dự án.
+                Đổi link : bấm <strong>Sửa</strong> ở bước dự án.
               </p>
             </div>
           ) : (
@@ -1904,13 +1943,19 @@ export default function App() {
 
       <Modal
         open={projectModalOpen}
-        onCancel={() => setProjectModalOpen(false)}
+        onCancel={() => {
+          setProjectModalOpen(false);
+          setError(null);
+        }}
         onOk={() => saveProject()}
         okText={projectEditId ? 'Cập nhật dự án' : 'Tạo dự án'}
         cancelText="Hủy"
         confirmLoading={projectSaveLoading}
         title={projectEditId ? 'Sửa dự án' : 'Tạo dự án mới'}
-        width={520}
+        width="min(820px, calc(100vw - 24px))"
+        okButtonProps={{
+          disabled: !isProjectFormValid,
+        }}
         destroyOnClose
         classNames={{
           header: 'project-preset-modal__header',
@@ -1935,16 +1980,24 @@ export default function App() {
             )}
           </p>
           <div className="project-preset-field">
-            <div className="project-preset-label">Tên dự án</div>
+            <div className="project-preset-label">
+              Tên dự án <span className="project-preset-required">*</span>
+            </div>
             <Input
               value={projectNameInput}
               onChange={(e) => setProjectNameInput(e.target.value)}
               placeholder="Ví dụ: Mobile Banking Q4"
+              status={projectNameError ? 'error' : undefined}
               allowClear
             />
+            {projectNameError && (
+              <p className="project-preset-error">{projectNameError}</p>
+            )}
           </div>
           <div className="project-preset-field">
-            <div className="project-preset-label">Team mặc định</div>
+            <div className="project-preset-label">
+              Team  <span className="project-preset-required">*</span>
+            </div>
             <p className="project-preset-hint">
               Chọn từ danh sách hoặc dán Team ID (GUID) vào ô dưới.
             </p>
@@ -1954,6 +2007,7 @@ export default function App() {
               className="project-preset-select"
               value={projectTeamIdInput || undefined}
               placeholder="Chọn team…"
+              status={projectTeamError ? 'error' : undefined}
               options={teams.map((t) => ({ value: t.id, label: t.displayName }))}
               onChange={(id) => {
                 setProjectTeamIdInput(String(id ?? ''));
@@ -1966,10 +2020,16 @@ export default function App() {
               value={projectTeamIdInput}
               onChange={(e) => setProjectTeamIdInput(e.target.value)}
               placeholder="Team ID (nếu chọn tay)"
+              status={projectTeamError ? 'error' : undefined}
             />
+            {projectTeamError && (
+              <p className="project-preset-error">{projectTeamError}</p>
+            )}
           </div>
           <div className="project-preset-field">
-            <div className="project-preset-label">Channel mặc định</div>
+            <div className="project-preset-label">
+              Channel  <span className="project-preset-required">*</span>
+            </div>
             <p className="project-preset-hint">
               Chọn team trước, rồi chọn channel hoặc dán Channel ID.
             </p>
@@ -1985,6 +2045,7 @@ export default function App() {
               }
               loading={projectModalChannelsLoading}
               disabled={!projectTeamIdInput.trim()}
+              status={projectChannelError ? 'error' : undefined}
               options={projectModalChannels.map((c) => ({
                 value: c.id,
                 label: c.membershipType
@@ -1999,10 +2060,14 @@ export default function App() {
               value={projectChannelIdInput}
               onChange={(e) => setProjectChannelIdInput(e.target.value)}
               placeholder="Channel ID (nếu chọn tay)"
+              status={projectChannelError ? 'error' : undefined}
             />
+            {projectChannelError && (
+              <p className="project-preset-error">{projectChannelError}</p>
+            )}
           </div>
           <div className="project-preset-field">
-            <div className="project-preset-label">Link Excel mặc định</div>
+            <div className="project-preset-label">Link Excel </div>
             <p className="project-preset-hint">Tuỳ chọn — link chia sẻ SharePoint.</p>
             <Input
               value={projectSharingUrlInput}
@@ -2020,8 +2085,12 @@ export default function App() {
               value={projectGithubRepoInput}
               onChange={(e) => setProjectGithubRepoInput(e.target.value)}
               placeholder="org/repo hoặc https://github.com/org/repo"
+              status={projectGithubError ? 'error' : undefined}
               allowClear
             />
+            {projectGithubError && (
+              <p className="project-preset-error">{projectGithubError}</p>
+            )}
           </div>
           <div className="project-preset-field">
             <div className="project-preset-label">GitLab Project</div>
@@ -2032,8 +2101,12 @@ export default function App() {
               value={projectGitlabPathInput}
               onChange={(e) => setProjectGitlabPathInput(e.target.value)}
               placeholder="group/project hoặc https://gitlab.com/group/project"
+              status={projectGitlabError ? 'error' : undefined}
               allowClear
             />
+            {projectGitlabError && (
+              <p className="project-preset-error">{projectGitlabError}</p>
+            )}
           </div>
           <div className="project-preset-field">
             <div className="project-preset-label">Báo cáo 17:00</div>
