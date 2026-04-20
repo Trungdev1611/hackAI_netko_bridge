@@ -184,6 +184,8 @@ export default function App() {
   const [reportInitProjectIdInput, setReportInitProjectIdInput] = useState('');
   const [reportInitLoading, setReportInitLoading] = useState(false);
   const [runDailySummaryLoading, setRunDailySummaryLoading] = useState(false);
+  const [dailySummaryRunLockedByProjectId, setDailySummaryRunLockedByProjectId] =
+    useState<Record<string, string>>({});
   const [pendingChannelId, setPendingChannelId] = useState<string | null>(null);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [welcomePhase, setWelcomePhase] = useState<'enter' | 'loading' | 'success'>(
@@ -490,10 +492,25 @@ export default function App() {
         reason?: string;
         reportDate?: string;
       }>(`/deploy-report/projects/${pid}/daily-summary/run-now`, {});
+      const reason = (res.reason ?? '').trim().toLowerCase();
+      const alreadySentToday =
+        reason.includes('already sent for date') ||
+        reason.includes('duplicate') ||
+        reason.includes('đã gửi');
       if (res.skipped) {
         setScanHint(`Báo cáo ngày đã gửi hoặc bị bỏ qua: ${res.reason ?? 'unknown'}.`);
+        if (alreadySentToday) {
+          setDailySummaryRunLockedByProjectId((prev) => ({
+            ...prev,
+            [pid]: 'Báo cáo ngày cho dự án này đã chạy hôm nay. Vui lòng chờ ngày tiếp theo.',
+          }));
+        }
       } else {
         setScanHint(`Đã gửi báo cáo ngày thành công${res.reportDate ? ` (${res.reportDate})` : ''}.`);
+        setDailySummaryRunLockedByProjectId((prev) => ({
+          ...prev,
+          [pid]: `Đã chạy báo cáo ngày${res.reportDate ? ` (${res.reportDate})` : ' hôm nay'}.`,
+        }));
       }
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : String(e));
@@ -816,6 +833,8 @@ export default function App() {
     !projectChannelError &&
     !projectGithubError &&
     !projectGitlabError;
+  const dailySummaryLockedHint =
+    projectEditId ? dailySummaryRunLockedByProjectId[projectEditId] : null;
 
   const removeCurrentProject = async () => {
     const pid = selectedProjectId;
@@ -2127,13 +2146,18 @@ export default function App() {
               <Button
                 onClick={() => void runDailySummaryNow()}
                 loading={runDailySummaryLoading}
-                disabled={!projectEditId}
+                disabled={!projectEditId || Boolean(dailySummaryLockedHint)}
               >
                 Tổng hợp ngay
               </Button>
               {!projectEditId && (
                 <p className="project-preset-hint" style={{ marginTop: 8 }}>
                   Lưu dự án trước, sau đó mở lại popup Sửa để chạy "Tổng hợp ngay".
+                </p>
+              )}
+              {dailySummaryLockedHint && (
+                <p className="project-preset-error" style={{ marginTop: 8 }}>
+                  {dailySummaryLockedHint}
                 </p>
               )}
             </div>

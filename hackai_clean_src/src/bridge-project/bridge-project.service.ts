@@ -125,7 +125,8 @@ export class BridgeProjectService {
     const sent = await this.teams.sendChannelMessage({
       teamId: params.teamId,
       channelId: params.channelId,
-      html: `<p>📌 <strong>Báo cáo dự án: ${escapeHtml(params.name)}</strong></p><p>Thread này dùng dài hạn để nhận thông báo deploy thành công.</p>`,
+      html: `<p>📌 <strong>Báo cáo dự án: ${escapeHtml(params.name)}</strong></p><p>Thread này dùng dài hạn để nhận thông báo deploy thành công, nhận báo cáo vào lúc 17h hàng ngày theo lịch.
+      </br> </p>`,
     });
     return this.prisma.bridgeProject.update({
       where: { id: params.id },

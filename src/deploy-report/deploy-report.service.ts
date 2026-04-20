@@ -680,21 +680,50 @@ export class DeployReportService {
         const t = params.todayCounts[k] ?? 0;
         const diff = t - y;
         const sign = diff > 0 ? `+${diff}` : `${diff}`;
-        return `<tr><td><span style="${labelStyleMap[k]}">${labelMap[k]}</span></td><td>${y}</td><td>${t}</td><td>${sign}</td></tr>`;
+        const diffColor = diff > 0 ? '#b91c1c' : diff < 0 ? '#15803d' : '#334155';
+        return (
+          '<tr>' +
+          `<td style="padding:10px 12px;border-bottom:1px solid #e5e7eb;"><span style="${labelStyleMap[k]}">${labelMap[k]}</span></td>` +
+          `<td style="padding:10px 12px;border-bottom:1px solid #e5e7eb;text-align:center;font-weight:600;">${y}</td>` +
+          `<td style="padding:10px 12px;border-bottom:1px solid #e5e7eb;text-align:center;font-weight:600;">${t}</td>` +
+          `<td style="padding:10px 12px;border-bottom:1px solid #e5e7eb;text-align:center;font-weight:700;color:${diffColor};">${sign}</td>` +
+          '</tr>'
+        );
       })
       .join('');
     const yTotal = rows.reduce((s, k) => s + (params.yesterdayCounts[k] ?? 0), 0);
     const tTotal = rows.reduce((s, k) => s + (params.todayCounts[k] ?? 0), 0);
     const totalDiff = tTotal - yTotal;
     const totalSign = totalDiff > 0 ? `+${totalDiff}` : `${totalDiff}`;
-    return (
-      `<p>📊 Daily Summary cho dự án <strong>${escapeHtml(params.projectName)}</strong> (${escapeHtml(params.repo || '-')}) - ngày ${escapeHtml(params.today)}</p>` +
-      '<table border="1" cellpadding="6" cellspacing="0">' +
-      '<tr><th>Ticket Type</th><th>Yesterday</th><th>Today</th><th>Today - Yesterday</th></tr>' +
-      tr +
-      `<tr><td><strong>Total</strong></td><td><strong>${yTotal}</strong></td><td><strong>${tTotal}</strong></td><td><strong>${totalSign}</strong></td></tr>` +
-      '</table>'
-    );
+    const totalDiffColor =
+      totalDiff > 0 ? '#b91c1c' : totalDiff < 0 ? '#15803d' : '#334155';
+    return [
+      '<div style="font-family:Segoe UI,Tahoma,sans-serif;color:#0f172a;">',
+      `<p style="margin:0 0 10px;font-size:15px;line-height:1.4;">📊 <strong>Daily Summary</strong> · <strong>${escapeHtml(params.projectName)}</strong>`,
+      `<br/><span style="font-size:13px;color:#475569;">Repo: ${escapeHtml(params.repo || '-')} · Ngày ${escapeHtml(params.today)}</span></p>`,
+      '<div style="border:1px solid #dbe2ea;border-radius:10px;overflow:hidden;background:#ffffff;">',
+      '<table style="width:100%;border-collapse:collapse;font-size:13px;">',
+      '<thead>',
+      '<tr style="background:#f8fafc;color:#334155;">',
+      '<th style="padding:10px 12px;text-align:left;border-bottom:1px solid #e5e7eb;">Ticket Type</th>',
+      '<th style="padding:10px 12px;text-align:center;border-bottom:1px solid #e5e7eb;">Yesterday</th>',
+      '<th style="padding:10px 12px;text-align:center;border-bottom:1px solid #e5e7eb;">Today</th>',
+      '<th style="padding:10px 12px;text-align:center;border-bottom:1px solid #e5e7eb;">Delta</th>',
+      '</tr>',
+      '</thead>',
+      '<tbody>',
+      tr,
+      '<tr style="background:#f8fafc;">',
+      '<td style="padding:11px 12px;font-weight:700;">Total</td>',
+      `<td style="padding:11px 12px;text-align:center;font-weight:700;">${yTotal}</td>`,
+      `<td style="padding:11px 12px;text-align:center;font-weight:700;">${tTotal}</td>`,
+      `<td style="padding:11px 12px;text-align:center;font-weight:800;color:${totalDiffColor};">${totalSign}</td>`,
+      '</tr>',
+      '</tbody>',
+      '</table>',
+      '</div>',
+      '</div>',
+    ].join('');
   }
 
   private async runDailySummaryForProject(projectId: string, triggerMode: 'cron' | 'manual') {

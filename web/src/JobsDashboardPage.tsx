@@ -157,7 +157,7 @@ export default function JobsDashboardPage() {
                       <Cell key={entry.name} fill={entry.color} />
                     ))}
                   </Pie>
-                  <Tooltip formatter={(value: number) => `${value}`} />
+                  <Tooltip formatter={(value) => `${Number(value ?? 0)}`} />
                 </PieChart>
               </ResponsiveContainer>
             </div>
@@ -260,7 +260,7 @@ export default function JobsDashboardPage() {
           <table>
             <thead>
               <tr>
-                <th>Job type</th>
+                <th>Loại công việc</th>
                 <th>Scope</th>
                 <th>Status</th>
                 <th>Next run at</th>
@@ -278,7 +278,7 @@ export default function JobsDashboardPage() {
               ) : (
                 (queuePreview?.items ?? []).map((item) => (
                   <tr key={`${item.jobType}:${item.scopeId}`}>
-                    <td>{item.jobType}</td>
+                    <td>{humanizeJobType(item.jobType)}</td>
                     <td>{item.scopeName}</td>
                     <td>{item.status}</td>
                     <td>{new Date(item.nextRunAt).toLocaleString()}</td>
@@ -322,6 +322,12 @@ function formatEta(seconds: number): string {
   const h = Math.floor(m / 60);
   const rm = m % 60;
   return `${h}h ${rm}m`;
+}
+
+function humanizeJobType(jobType: QueuePreviewItem['jobType']): string {
+  if (jobType === 'task-milestone') return 'MileStone';
+  if (jobType === 'daily-summary') return 'Daily Summary';
+  return jobType;
 }
 
 function humanizeSchedule(raw: string): string {
