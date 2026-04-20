@@ -10,6 +10,9 @@ import { UserMapModule } from './user-map/user-map.module';
 import { BridgeProjectModule } from './bridge-project/bridge-project.module';
 import { DeployReportModule } from './deploy-report/deploy-report.module';
 import { OpsModule } from './ops/ops.module';
+import { QueueModule } from './queue/Queue.module';
+import { BullModule } from '@nestjs/bullmq';
+import { ConfigService } from '@nestjs/config';
 
 @Module({
   imports: [
@@ -17,7 +20,15 @@ import { OpsModule } from './ops/ops.module';
       isGlobal: true,
       envFilePath: ['.env'],
     }),
-    ScheduleModule.forRoot(),
+    BullModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        connection: {
+          url: configService.get<string>('REDIS_URL'),
+        },
+      }),
+    }),
+    // ScheduleModule.forRoot(), //cái này để chạy cron job - chuyển sang bullmq nên không cần cron nữa
     PrismaModule,
     GraphModule,
     ExcelTeamsModule,
@@ -27,6 +38,7 @@ import { OpsModule } from './ops/ops.module';
     BridgeProjectModule,
     DeployReportModule,
     OpsModule,
+    QueueModule, //import the queue module
   ],
 })
 export class AppModule {}

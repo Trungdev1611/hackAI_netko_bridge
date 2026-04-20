@@ -7,19 +7,22 @@ import {
   Post,
 } from '@nestjs/common';
 import { TaskTrackingService } from './task-tracking.service';
+import { TaskQueueSchedulerService } from './task.queue.scheduler';
 
 @Controller('task-tracking')
 export class TaskTrackingController {
-  constructor(private readonly task: TaskTrackingService) {}
+  constructor(private readonly taskTrackingService: TaskTrackingService,
+    private readonly taskQueueScheduler: TaskQueueSchedulerService
+  ) {}
 
   @Get()
   list() {
-    return this.task.listAll();
+    return this.taskTrackingService.listAll();
   }
 
   @Get('templates')
   templates() {
-    return this.task.listTemplates();
+    return this.taskTrackingService.listTemplates();
   }
 
   @Post('scan-assignees')
@@ -41,7 +44,7 @@ export class TaskTrackingController {
         'Cần driveId, itemId, worksheetName trong body JSON',
       );
     }
-    return this.task.scanMissingAssignees({
+    return this.taskTrackingService.scanMissingAssignees({
       driveId,
       itemId,
       worksheetName,
@@ -67,7 +70,7 @@ export class TaskTrackingController {
         'Cần driveId, itemId, worksheetName trong body JSON',
       );
     }
-    return this.task.previewPublishThreads({
+    return this.taskTrackingService.previewPublishThreads({
       driveId,
       itemId,
       worksheetName,
@@ -96,7 +99,7 @@ export class TaskTrackingController {
         'Cần driveId, itemId, worksheetName trong body JSON',
       );
     }
-    return this.task.publishScreenThreads({
+    return this.taskTrackingService.publishScreenThreads({
       driveId,
       itemId,
       worksheetName,
@@ -106,9 +109,11 @@ export class TaskTrackingController {
     });
   }
 
+  //ngay lập tức chạy milestone quản lý task
   @Post('run-milestones')
   @HttpCode(200)
   async runMilestones() {
-    return this.task.processMilestones();
+    return this.taskQueueScheduler.taskMilestoneQueueRunImmediately()
+    // return this.taskTrackingService.processMilestones();
   }
 }

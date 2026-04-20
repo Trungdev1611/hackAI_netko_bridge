@@ -1,11 +1,12 @@
 import { Body, Controller, Headers, Logger, Param, Post, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import { DeployReportService } from './deploy-report.service';
+import { DeployReportSchedulerService } from './deploy-report.scheduler';
 
 @Controller('deploy-report')
 export class DeployReportController {
   private readonly log = new Logger(DeployReportController.name);
-  constructor(private readonly svc: DeployReportService) {}
+  constructor(private readonly svc: DeployReportService, private readonly deployReportScheduler: DeployReportSchedulerService) {}
 
   @Post('github-webhook')
   async githubWebhook(
@@ -29,6 +30,6 @@ export class DeployReportController {
 
   @Post('projects/:id/daily-summary/run-now')
   async runDailySummaryNow(@Param('id') id: string) {
-    return this.svc.runDailySummaryNow(id);
+    return this.deployReportScheduler.dailySummaryQueueRunImmediately(id);
   }
 }

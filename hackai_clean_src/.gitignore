@@ -1,8 +1,0 @@
-node_modules
-dist
-.env
-*.log
-.DS_Store
-dev.db
-*.db
-test_reportAI_netko/

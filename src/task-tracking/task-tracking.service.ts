@@ -6,7 +6,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Cron, CronExpression } from '@nestjs/schedule';
+// import { Cron, CronExpression } from '@nestjs/schedule'; //cái này để chạy cron job - chuyển sang bullmq nên không cần cron nữa
 import { Prisma } from '@prisma/client';
 import { ExcelTeamsService } from '../excel-teams/excel-teams.service';
 import { GraphService } from '../graph/graph.service';
@@ -19,19 +19,9 @@ import {
   uniqueNicknames,
   type ParsedTaskRow,
 } from './excel-task-parser';
+import { MESSAGE_TONE_OPTIONS, MessageToneKey } from './helper';
+import { escapeHtml } from './helper';
 
-type MessageToneKey = 'energetic' | 'snappy' | 'professional' | 'funny';
-
-const MESSAGE_TONE_OPTIONS: {
-  key: MessageToneKey;
-  label: string;
-  description: string;
-}[] = [
-  { key: 'energetic', label: 'Năng lượng cao', description: 'Hào hứng, khích lệ, giàu emoji.' },
-  { key: 'snappy', label: 'Trẻ trung ngắn gọn', description: 'Súc tích, nhanh, thân thiện.' },
-  { key: 'professional', label: 'Chuyên nghiệp tích cực', description: 'Chỉn chu, rõ ràng, vẫn tích cực.' },
-  { key: 'funny', label: 'Hài hước', description: 'Vui nhộn, dí dỏm, vẫn rõ ràng công việc.' },
-];
 
 @Injectable()
 export class TaskTrackingService {
@@ -156,7 +146,7 @@ export class TaskTrackingService {
     return { created, skipped, errors };
   }
 
-  async processMilestones(): Promise<{ processed: number; log: string[] }> {
+  async processMilestones(data?: any): Promise<{ processed: number; log: string[] }> {
     if (!this.graph.isConfigured()) return { processed: 0, log: ['Graph chua cau hinh - bo qua milestone'] };
 
     let tracks: Awaited<ReturnType<PrismaService['taskTracking']['findMany']>>;
@@ -236,13 +226,14 @@ export class TaskTrackingService {
     return { processed, log };
   }
 
+
   // @Cron('*/15 * * * * *')
-  @Cron(process.env.TASK_MILESTONE_CRON ?? '*/15 * * * * *')
-  async milestoneCron() {
-    if (this.config.get<string>('TASK_CRON_DISABLED') === 'true') return;
-    const r = await this.processMilestones();
-    if (r.processed > 0) this.log.log(`Milestone cron: ${r.processed} hành động`);
-  }
+  // @Cron(process.env.TASK_MILESTONE_CRON ?? '*/15 * * * * *')
+  // async milestoneCron() {
+  //   if (this.config.get<string>('TASK_CRON_DISABLED') === 'true') return;
+  //   const r = await this.processMilestones();
+  //   if (r.processed > 0) this.log.log(`Milestone cron: ${r.processed} hành động`);
+  // }
 
   private normalizeRoleKey(taskKey: string): string {
     const key = taskKey.trim().toUpperCase();
@@ -343,10 +334,3 @@ export class TaskTrackingService {
   }
 }
 
-function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}

@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Cron } from '@nestjs/schedule';
+// import { Cron } from '@nestjs/schedule'; //cái này để chạy cron job - chuyển sang bullmq nên không cần cron nữa
 import { createHmac, timingSafeEqual } from 'crypto';
 import { mkdir, appendFile } from 'fs/promises';
 import { dirname, resolve } from 'path';
@@ -66,7 +66,7 @@ export class DeployReportService {
     private readonly prisma: PrismaService,
   ) {}
 
-  @Cron('0 0 17 * * *', { timeZone: 'Asia/Ho_Chi_Minh' })
+  // @Cron('0 0 17 * * *', { timeZone: 'Asia/Ho_Chi_Minh' }) //chuyển sang bullmq nên không cần cron nữa 
   async runDailySummaryCron(): Promise<void> {
     const trace = '[daily-summary][cron]';
     await this.logWithFile('log', `${trace} started`);
@@ -87,6 +87,8 @@ export class DeployReportService {
     }
     await this.logWithFile('log', `${trace} completed`);
   }
+
+
 
   async runDailySummaryNow(projectId: string) {
     return this.runDailySummaryForProject(projectId, 'manual');
